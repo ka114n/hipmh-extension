@@ -1,0 +1,19 @@
+{
+  "name": "嬉皮漫画",
+  "pkg": "eu.kanade.tachiyomi.extension.zh.hipmh",
+  "apk": "apk/tachiyomi-zh.hipmh-v1.4.1.apk",
+  "lang": "zh",
+  "code": 1,
+  "version": "1.4.1",
+  "nsfw": 0,
+  "hasReadme": false,
+  "hasChangelog": false,
+  "source_id": 7914090303814314265,
+  "base_url": "https://m.hipmh.com",
+  "store_base_url": "https://raw.githubusercontent.com/ka114n/hipmh-extension/main",
+  "website_url": "https://github.com/ka114n/hipmh-extension",
+  "signing_key_fingerprint": "ad1a04d1f0f3495b13a028573f2d1ec4abca45c7e144e5d13a743e0828e24055",
+  "icon_url": "https://github.com/ka114n.png",
+  "extension_lib": "1.5",
+  "content_warning": "CONTENT_WARNING_SAFE"
+}

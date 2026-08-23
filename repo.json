@@ -1,0 +1,9 @@
+{
+  "index_v2": "https://github.com/ka114n/hipmh-extension/raw/main/index-store.json",
+  "meta": {
+    "name": "嬉皮漫画",
+    "shortName": "嬉皮漫画",
+    "website": "https://github.com/ka114n/hipmh-extension",
+    "signingKeyFingerprint": "ad1a04d1f0f3495b13a028573f2d1ec4abca45c7e144e5d13a743e0828e24055"
+  }
+}
