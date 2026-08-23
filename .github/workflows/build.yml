@@ -35,6 +35,10 @@ jobs:
             build-tools;36.0.0
 
       - name: Build release APK
+        env:
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD || 'guazi123' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'guazi123' }}
+          ALIAS: ${{ secrets.ALIAS || 'guazi' }}
         run: ./gradlew --no-daemon :src:zh:hipmh:assembleRelease
 
       - name: Sign APK
