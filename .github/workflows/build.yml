@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "source/**"
+      - ".github/workflows/build.yml"
 
 permissions:
   contents: write
