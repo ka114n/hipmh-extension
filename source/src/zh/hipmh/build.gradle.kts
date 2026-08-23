@@ -6,12 +6,12 @@ plugins {
 
 keiyoushi {
     name = "Hipmh"
-    versionCode = 1
+    versionCode = 2
     contentWarning = ContentWarning.SAFE
     libVersion = "1.4"
 
     source {
-        name = "嬉皮漫画"
+        name = "??????"
         lang = "zh"
         baseUrl = "https://m.hipmh.com"
     }

@@ -57,7 +57,26 @@ abstract class Hipmh : HttpSource() {
     }
 
     override fun searchMangaRequest(page: Int, query: String, filters: FilterList): Request {
-        if (query.isBlank()) return popularMangaRequest(page)
+        val jsonHeaders = headers.newBuilder()
+            .set("Accept", "application/json, text/plain, */*")
+            .build()
+
+        if (query.isBlank()) {
+            // Browse mode driven by the filter list: category/genre + sort,
+            // e.g. /category/cn?sort=updated or /genre/xi-tong?sort=popular.
+            val url = apiBaseUrl.toHttpUrl().newBuilder()
+                .addPathSegment("v1")
+                .addPathSegment("mangas")
+            filters.filterIsInstance<CategoryFilter>().firstOrNull()?.let { f ->
+                f.param()?.let { (k, v) -> url.addQueryParameter(k, v) }
+            }
+            val sort = filters.filterIsInstance<SortFilter>().firstOrNull()?.value() ?: "updated"
+            url.addQueryParameter("sort", sort)
+                .addQueryParameter("page", page.toString())
+                .addQueryParameter("per_page", "18")
+            return GET(url.build(), jsonHeaders)
+        }
+
         val url = apiBaseUrl.toHttpUrl().newBuilder()
             .addPathSegment("v1")
             .addPathSegment("search")
@@ -65,28 +84,29 @@ abstract class Hipmh : HttpSource() {
             .addQueryParameter("page", page.toString())
             .addQueryParameter("page_size", "24")
             .build()
-        val searchHeaders = headers.newBuilder()
-            .set("Accept", "application/json, text/plain, */*")
-            .build()
-        return GET(url, searchHeaders)
+        return GET(url, jsonHeaders)
     }
 
     override fun searchMangaParse(response: Response): MangasPage {
         val body = response.body.string()
         if (!body.trimStart().startsWith("{")) return parseMangaListPage(response)
         val json = JSONObject(body)
-        if (json.optInt("code") != 200) throw Exception("搜索接口返回错误：${json.optString("message")}")
+        if (json.optInt("code") != 200) throw Exception("接口返回错误：${json.optString("message")}")
         val data = json.getJSONObject("data")
-        val list = data.optJSONArray("data") ?: JSONArray()
+        val isSearch = response.request.url.encodedPath.endsWith("/search")
+        val list = when {
+            isSearch -> data.optJSONArray("data") ?: JSONArray()
+            else -> data.optJSONArray("items") ?: JSONArray()
+        }
         val totalPages = data.optInt("total_pages", 1)
         val page = response.request.url.queryParameter("page")?.toIntOrNull() ?: 1
         val mangas = List(list.length()) { i ->
-            list.getJSONObject(i).toSManga()
+            if (isSearch) list.getJSONObject(i).toSearchSManga() else list.getJSONObject(i).toBrowseSManga()
         }
         return MangasPage(mangas, page < totalPages)
     }
 
-    private fun JSONObject.toSManga(): SManga = SManga.create().apply {
+    private fun JSONObject.toSearchSManga(): SManga = SManga.create().apply {
         url = "/works/${optString("id")}"
         title = optString("title")
         thumbnail_url = optString("vertical_image_url").takeIf { it.isNotBlank() }
@@ -106,6 +126,23 @@ abstract class Hipmh : HttpSource() {
             "completed" -> SManga.COMPLETED
             "ongoing" -> SManga.ONGOING
             else -> SManga.UNKNOWN
+        }
+    }
+
+    private fun JSONObject.toBrowseSManga(): SManga = SManga.create().apply {
+        url = "/works/${optString("mid")}"
+        title = optString("title")
+        thumbnail_url = optString("vertical_image_url").takeIf { it.isNotBlank() }
+            ?.let { coverBaseUrl + it }
+        author = optJSONArray("author_names")?.let { arr ->
+            List(arr.length()) { i -> arr.optString(i) }
+                .filter { it.isNotBlank() }
+                .joinToString(", ")
+        }
+        genre = optJSONArray("genres")?.let { arr ->
+            List(arr.length()) { i -> arr.optString(i) }
+                .filter { it.isNotBlank() }
+                .joinToString(", ")
         }
     }
 
@@ -232,8 +269,64 @@ abstract class Hipmh : HttpSource() {
     // ================================ Filters ================================
 
     override fun getFilterList(): FilterList = FilterList(
-        listOf(
-            Filter.Header("搜索时输入关键词；热门/最近更新不需要筛选"),
-        ),
+        Filter.Header("分类筛选（空关键词时生效）"),
+        CategoryFilter(),
+        SortFilter(),
     )
+
+    /**
+     * 对应站点的 /category/{cn|ko|jp} 与 /genre/{slug}?sort=... 页面。
+     * API 参数：/v1/mangas?category={id}|genre={id}&sort=updated|popular
+     */
+    private class CategoryFilter :
+        Filter.Select<String>(
+            "分类",
+            arrayOf(
+                "全部",
+                "国漫",
+                "韩漫",
+                "日漫",
+                "武侠",
+                "玄幻",
+                "系统",
+                "冒险",
+                "异能",
+                "剧情",
+                "宫斗",
+                "逆袭",
+                "重生",
+                "穿越",
+                "大女主",
+                "动作",
+                "复仇",
+            ),
+        ) {
+        fun param(): Pair<String, String>? = when (state) {
+            1 -> "category" to "2"
+            2 -> "category" to "1"
+            3 -> "category" to "3"
+            4 -> "genre" to "39" // wu-xia 武侠
+            5 -> "genre" to "27" // xuan-huan 玄幻
+            6 -> "genre" to "67" // xi-tong 系统
+            7 -> "genre" to "38" // mao-xian 冒险
+            8 -> "genre" to "51" // yi-neng 异能
+            9 -> "genre" to "3" // ju-qing 剧情
+            10 -> "genre" to "44" // gong-dou 宫斗
+            11 -> "genre" to "32" // ni-xi 逆袭
+            12 -> "genre" to "46" // chong-sheng 重生
+            13 -> "genre" to "20" // chuan-yue 穿越
+            14 -> "genre" to "30" // da-nv-zhu 大女主
+            15 -> "genre" to "40" // dong-zuo 动作
+            16 -> "genre" to "31" // fu-chou 复仇
+            else -> null // 全部
+        }
+    }
+
+    private class SortFilter :
+        Filter.Select<String>(
+            "排序",
+            arrayOf("最近更新", "最热门"),
+        ) {
+        fun value(): String = if (state == 1) "popular" else "updated"
+    }
 }
